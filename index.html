@@ -190,7 +190,6 @@ tr:hover td{background:#fafafa}
     </label>
     <div class="err" id="login-err"></div>
     <button class="btn-login" onclick="doLogin()">Entrar</button>
-    <div style="font-size:12px;color:var(--text-muted)">Padrão: <b>admin</b> / <b>ams2024</b></div>
   </div>
 </div>
 
@@ -349,7 +348,7 @@ tr:hover td{background:#fafafa}
       </div>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>#</th><th>Cliente</th><th>Data</th><th>Total</th><th>Comissão</th><th>Status</th><th>Ações</th></tr></thead>
+          <thead><tr><th>#</th><th>Cliente</th><th>Data</th><th>NF</th><th>Total</th><th>Comissão</th><th>Status</th><th>Ações</th></tr></thead>
           <tbody id="tbody-vendas"><tr><td colspan="7" style="text-align:center;color:var(--text-muted)">Nenhuma venda registrada</td></tr></tbody>
         </table>
       </div>
@@ -393,7 +392,7 @@ tr:hover td{background:#fafafa}
       </div>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>#</th><th>Cliente</th><th>Data venda</th><th>Valor total</th><th>Comissão</th><th>Status</th><th>Data receb.</th><th>Ações</th></tr></thead>
+          <thead><tr><th>#</th><th>Cliente</th><th>Data venda</th><th>NF</th><th>Valor total</th><th>Comissão</th><th>Status</th><th>Data receb.</th><th>Ações</th></tr></thead>
           <tbody id="tbody-recebimentos"></tbody>
         </table>
       </div>
@@ -678,6 +677,10 @@ tr:hover td{background:#fafafa}
       <div class="form-group">
         <label>Data da venda</label>
         <input type="date" id="venda-data"/>
+      </div>
+      <div class="form-group">
+        <label>Nota fiscal / Ref.</label>
+        <input type="text" id="venda-nf" placeholder="NF-000"/>
       </div>
       <div class="form-group">
         <label>Observações</label>
@@ -1226,6 +1229,7 @@ function renderCompras(){
 // ===== VENDAS =====
 function abrirDrawerVenda(){
   vendaItens=[];
+  document.getElementById('venda-nf').value='';
   document.getElementById('venda-obs').value='';
   document.getElementById('venda-data').value=today();
   populateVendaSelects();
@@ -1259,12 +1263,13 @@ function renderVendaItens(){
 function salvarVenda(){
   var cliId=parseInt(document.getElementById('venda-cli').value);
   var data=document.getElementById('venda-data').value;
+  var nf=document.getElementById('venda-nf').value.trim();
   var obs=document.getElementById('venda-obs').value.trim();
   if(!cliId){toast('Selecione o cliente.',false);return;}
   if(!vendaItens.length){toast('Adicione pelo menos um item.',false);return;}
   var total=vendaItens.reduce(function(s,it){return s+it.qtd*it.preco;},0);
   var totalCom=vendaItens.reduce(function(s,it){return s+it.qtd*it.comissao;},0);
-  var venda={id:db.nextId.venda++,cliId:cliId,data:data,obs:obs,itens:vendaItens.slice(),total:total,comissao:totalCom,status:'pendente',dataEntrega:null,dataReceb:null,valorRecebido:0,formaReceb:''};
+  var venda={id:db.nextId.venda++,cliId:cliId,data:data,nf:nf,obs:obs,itens:vendaItens.slice(),total:total,comissao:totalCom,status:'pendente',dataEntrega:null,dataReceb:null,valorRecebido:0,formaReceb:''};
   db.vendas.push(venda);
   toast('Venda registrada!');
   fecharDrawer('drawer-venda');
@@ -1293,7 +1298,7 @@ function renderVendas(){
     if(v.status==='recebido')btns+='<span style="color:var(--success);font-size:12px">✓ Recebido em '+fmtDate(v.dataReceb)+'</span>';
     var extraV='<button class="btn btn-danger btn-sm" onclick="excluirVenda('+v.id+')">Excluir</button>';
     if(v.status!=='pendente') extraV='<button class="btn btn-secondary btn-sm" onclick="reverterVenda('+v.id+')">Reverter</button> '+extraV;
-    return'<tr><td>'+v.id+'</td><td><b>'+cli.nome+'</b></td><td>'+fmtDate(v.data)+'</td><td>R$ '+fmt(v.total)+'</td><td>R$ '+fmt(v.comissao)+'</td><td>'+(stMap[v.status]||v.status)+'</td><td style="white-space:nowrap">'+btns+' '+extraV+'</td></tr>';
+    return'<tr><td>'+v.id+'</td><td><b>'+cli.nome+'</b></td><td>'+fmtDate(v.data)+'</td><td>'+(v.nf||'-')+'</td><td>R$ '+fmt(v.total)+'</td><td>R$ '+fmt(v.comissao)+'</td><td>'+(stMap[v.status]||v.status)+'</td><td style="white-space:nowrap">'+btns+' '+extraV+'</td></tr>';
   }).join('');
 }
 
@@ -1387,7 +1392,7 @@ function renderRecebimentos(){
   tb.innerHTML=vendas.map(function(v){
     var cli=getCliente(v.cliId);
     var btn=v.status==='entregue'?'<button class="btn btn-primary btn-sm" onclick="abrirReceber('+v.id+')">Receber</button>':v.status==='recebido'?'R$ '+fmt(v.valorRecebido)+'<br><small>'+fmtDate(v.dataReceb)+'</small><br><button class="btn btn-secondary btn-sm" style="margin-top:4px" onclick="reverterRecebimento('+v.id+')">Reverter</button>':'<span style="font-size:11px;color:var(--text-muted)">Aguarda entrega</span>';
-    return'<tr><td>'+v.id+'</td><td><b>'+cli.nome+'</b></td><td>'+fmtDate(v.data)+'</td><td>R$ '+fmt(v.total)+'</td><td>R$ '+fmt(v.comissao)+'</td><td>'+(stMap[v.status]||v.status)+'</td><td>'+fmtDate(v.dataReceb)+'</td><td>'+btn+'</td></tr>';
+    return'<tr><td>'+v.id+'</td><td><b>'+cli.nome+'</b></td><td>'+fmtDate(v.data)+'</td><td>'+(v.nf||'-')+'</td><td>R$ '+fmt(v.total)+'</td><td>R$ '+fmt(v.comissao)+'</td><td>'+(stMap[v.status]||v.status)+'</td><td>'+fmtDate(v.dataReceb)+'</td><td>'+btn+'</td></tr>';
   }).join('');
 }
 function abrirEntregue(id){
@@ -1868,6 +1873,7 @@ function gerarPDFRecebimentos(){
     return'<tr>'+
       '<td>'+v.id+'</td>'+
       '<td>'+fmtDate(v.data)+'</td>'+
+      '<td>'+(v.nf||'-')+'</td>'+
       '<td>'+cli.nome+'</td>'+
       '<td style="text-align:right">R$ '+fmt(v.total)+'</td>'+
       '<td style="text-align:right">R$ '+fmt(v.comissao)+'</td>'+
@@ -1935,7 +1941,7 @@ function gerarPDFRecebimentos(){
 
   '<table>'+
     '<thead><tr>'+
-      '<th>#</th><th>Data venda</th><th>Cliente</th>'+
+      '<th>#</th><th>Data venda</th><th>NF</th><th>Cliente</th>'+
       '<th style="text-align:right">Valor</th>'+
       '<th style="text-align:right">Comissão</th>'+
       '<th style="text-align:right">Recebido</th>'+
